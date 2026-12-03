@@ -11,9 +11,19 @@ async function principal(): Promise<void> {
     .split(";")
     .map((c) => c.trim())
     .filter(Boolean);
-  for (const comando of comandos) await conexao.query(comando);
-  await conexao.end();
-  console.log(`${comandos.length} tabelas verificadas/criadas.`);
+  try {
+    for (const comando of comandos) await conexao.query(comando);
+    const [colunas] = await conexao.query<mysql.RowDataPacket[]>(
+      "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS " +
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jogadores' AND COLUMN_NAME = 'ntfy_topico'",
+    );
+    if (!colunas.length) {
+      await conexao.query("ALTER TABLE jogadores ADD COLUMN ntfy_topico VARCHAR(40) AFTER telegram_chat_id");
+    }
+    console.log(`${comandos.length} tabelas verificadas/criadas.`);
+  } finally {
+    await conexao.end();
+  }
 }
 
 principal().catch((erro: Error) => {

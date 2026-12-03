@@ -1,5 +1,7 @@
 # Plano: Mesa de RPG (Recuperação Final de DAD)
 
+Este documento registra o plano original. Para a configuração atual do ntfy e do Telegram, consulte [APIs](APIS.md) e o [README](../README.md#lembretes-de-sessão).
+
 **Entrega:** 03/12, até 19:30, via GitHub.
 **Nota:** avaliação presencial (peso 6) e avaliação por IA (peso 4).
 
@@ -211,4 +213,3 @@ O código foi feito a partir deste plano.
 - **Extras:** rolador de dados, ordem de iniciativa, distribuição de XP com subida de nível.
 - **Banco:** colunas em `database/schema.sql`, diagrama em `docs/ARQUITETURA.md`.
 - **Grupo:** um integrante, responsável pelas 12 etapas de `docs/COMMITS.md`.
-

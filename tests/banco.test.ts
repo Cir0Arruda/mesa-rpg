@@ -2,7 +2,7 @@
 // Atenção: apagam todos os dados. Use apenas no banco local de desenvolvimento.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { TelegramCliente } from "../src/main/api/clientes";
+import { NtfyCliente, TelegramCliente } from "../src/main/api/clientes";
 import { Aplicacao } from "../src/main/Aplicacao";
 import { Banco } from "../src/main/database/Banco";
 import { ServicoLembretes } from "../src/main/services/ServicoLembretes";
@@ -132,6 +132,32 @@ describe("Integração com MySQL", { skip: !ligado && "defina TESTE_BANCO=1" }, 
     assert.deepEqual(enviados, ["123"]);
     assert.equal(await status(), "enviado");
     assert.equal(await servico.processarPendentes(), 0);
+  });
+
+  it("envia pelo ntfy sem token do Telegram, somente com consentimento", async () => {
+    const topico = "rpg-1211c2e2-f28b-4397-affa-763866071e34";
+    const jogador = { ...dados.jogadores!(), ntfy_topico: topico };
+    const [lembrete] = await app.crud.listar(admin, "lembretes", "");
+    const chamadas: unknown[] = [];
+    const ntfy = new NtfyCliente(async (_url, { corpo }) => {
+      chamadas.push(corpo);
+      return { event: "message", id: "teste", topic: topico };
+    });
+    const servico = new ServicoLembretes(banco, new TelegramCliente(""), () => new Date(2099, 4, 9, 20), ntfy);
+
+    await assert.rejects(app.crud.atualizar(admin, "jogadores", ids.jogadores, { ...jogador, ntfy_topico: "publico" }), /Gerar tópico/);
+    await app.crud.atualizar(admin, "jogadores", ids.jogadores, { ...jogador, aceita_mensagens: false });
+    await assert.rejects(servico.enviarAgora(lembrete!.id), /não autorizou/);
+    assert.deepEqual(chamadas, []);
+
+    await app.crud.atualizar(admin, "jogadores", ids.jogadores, jogador);
+    await banco.executar("UPDATE lembretes SET status = 'pendente' WHERE id = ?", [lembrete!.id]);
+    assert.equal(await servico.processarPendentes(), 1);
+    assert.equal(await servico.processarPendentes(), 0);
+    assert.deepEqual(chamadas, [{ topic: topico, title: "Mesa de RPG", message: "Lembrete de sessão de RPG em 10/05/2099 às 19:00." }]);
+    assert.equal((await app.crud.listar(admin, "lembretes", ""))[0]!.status, "enviado");
+
+    await app.crud.atualizar(admin, "jogadores", ids.jogadores, dados.jogadores!());
   });
 
   it("não deixa criar aviso repetido e derruba a sessão quando a senha muda", async () => {

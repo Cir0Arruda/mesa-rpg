@@ -1,4 +1,4 @@
-import type { TelegramCliente } from "../api/clientes";
+import { NtfyCliente, type TelegramCliente } from "../api/clientes";
 import type { Executor, Parametro } from "../database/Banco";
 import { AppError } from "../security/AppError";
 
@@ -6,10 +6,12 @@ interface Envio {
   id: number;
   mensagem: string;
   telegram_chat_id: string | null;
+  ntfy_topico: string | null;
+  data_sessao: string;
   aceita_mensagens: number;
 }
 
-/** Cria o lembrete de um dia antes e envia pelo Telegram. */
+/** Cria o lembrete de um dia antes e envia pelo ntfy ou pelo Telegram. */
 export class ServicoLembretes {
   private static readonly MENSAGEM =
     "CONCAT('Lembrete: a sessão \"', s.titulo, '\" é em ', DATE_FORMAT(s.data_hora, '%d/%m/%Y às %H:%i'), '.')";
@@ -22,6 +24,7 @@ export class ServicoLembretes {
     private readonly db: Executor,
     private readonly telegram: TelegramCliente,
     private readonly agora: () => Date = () => new Date(),
+    private readonly ntfy: NtfyCliente = new NtfyCliente(),
   ) {}
 
   /** Chamado quando uma sessão ou participação é salva. */
@@ -61,15 +64,16 @@ export class ServicoLembretes {
 
   /** Rodado pelo agendador: envia o que venceu, se a sessão ainda não passou. */
   async processarPendentes(): Promise<number> {
-    if (this.enviando || !this.telegram.configurado) return 0;
+    if (this.enviando) return 0;
     this.enviando = true;
     try {
       const agora = ServicoLembretes.formatar(this.agora());
       const pendentes = await this.db.consultar<Envio>(
         `${ServicoLembretes.SELECT} WHERE l.status IN ('pendente','falhou') AND l.enviar_em <= ? ` +
-          "AND s.data_hora > ? AND s.status = 'agendada' AND j.aceita_mensagens = TRUE AND j.telegram_chat_id IS NOT NULL " +
+          "AND s.data_hora > ? AND s.status = 'agendada' AND j.aceita_mensagens = TRUE " +
+          "AND (j.ntfy_topico IS NOT NULL OR (? = 1 AND j.telegram_chat_id IS NOT NULL)) " +
           `AND ${ServicoLembretes.PARTICIPA}`,
-        [agora, agora],
+        [agora, agora, this.telegram.configurado ? 1 : 0],
       );
       let enviados = 0;
       for (const envio of pendentes) {
@@ -101,8 +105,8 @@ export class ServicoLembretes {
       [lembreteId, ServicoLembretes.formatar(this.agora())],
     );
     if (!envio) throw new AppError("Não dá para enviar: aviso cancelado, sessão encerrada ou jogador fora da campanha.");
-    await this.enviar(envio);
-    return "Mensagem enviada pelo Telegram.";
+    const canal = await this.enviar(envio);
+    return `Mensagem enviada pelo ${canal}.`;
   }
 
   /** O jogador precisa continuar ativo na campanha da sessão. */
@@ -111,20 +115,24 @@ export class ServicoLembretes {
     "AND cj.jogador_id = l.jogador_id AND cj.ativo = TRUE)";
 
   private static readonly SELECT =
-    "SELECT l.id, l.mensagem, j.telegram_chat_id, j.aceita_mensagens FROM lembretes l " +
+    "SELECT l.id, l.mensagem, j.telegram_chat_id, j.ntfy_topico, j.aceita_mensagens, " +
+    "DATE_FORMAT(s.data_hora, '%d/%m/%Y às %H:%i') AS data_sessao FROM lembretes l " +
     "JOIN jogadores j ON j.id = l.jogador_id JOIN sessoes s ON s.id = l.sessao_id";
 
-  private async enviar(envio: Envio): Promise<void> {
+  private async enviar(envio: Envio): Promise<"ntfy" | "Telegram"> {
     if (!envio.aceita_mensagens) throw new AppError("O jogador não autorizou mensagens.");
-    if (!envio.telegram_chat_id) throw new AppError("O jogador não tem Chat ID do Telegram.");
+    const { ntfy_topico: topico, telegram_chat_id: chatId } = envio;
+    if (!topico && !chatId) throw new AppError("Cadastre um tópico ntfy ou Chat ID do Telegram para o jogador.");
     try {
-      await this.telegram.enviar(envio.telegram_chat_id, envio.mensagem);
+      if (topico) await this.ntfy.enviar(topico, envio.data_sessao);
+      else if (chatId) await this.telegram.enviar(chatId, envio.mensagem);
     } catch (erro) {
       const motivo = erro instanceof AppError ? erro.message : "Falha no envio.";
       await this.marcar(envio.id, "falhou", motivo.slice(0, 200));
       throw erro;
     }
     await this.marcar(envio.id, "enviado", null);
+    return topico ? "ntfy" : "Telegram";
   }
 
   private async marcar(id: number, status: "enviado" | "falhou", detalhe: string | null): Promise<void> {

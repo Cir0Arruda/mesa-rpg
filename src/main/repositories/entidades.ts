@@ -1,5 +1,6 @@
 // Uma classe por entidade. "escopo" é a regra de dono usada em toda leitura e escrita.
 import type { Campo, Dados } from "../../shared/tipos";
+import { NtfyCliente } from "../api/clientes";
 import { AppError } from "../security/AppError";
 import { Repositorio } from "./Repositorio";
 
@@ -41,6 +42,7 @@ export class JogadorRepositorio extends Repositorio {
     { nome: "nome", rotulo: "Nome", tipo: "texto", obrigatorio: true, max: 80, naTabela: true },
     { nome: "telefone", rotulo: "Telefone", tipo: "texto", max: 20, naTabela: true },
     { nome: "telegram_chat_id", rotulo: "Chat ID do Telegram", tipo: "texto", max: 20, naTabela: true },
+    { nome: "ntfy_topico", rotulo: "Tópico do ntfy", tipo: "texto", max: 40 },
     { nome: "aceita_mensagens", rotulo: "Aceita receber lembretes", tipo: "booleano", naTabela: true },
     { nome: "cep", rotulo: "CEP", tipo: "cep" },
     { nome: "endereco", rotulo: "Endereço", tipo: "texto", max: 200 },
@@ -53,6 +55,8 @@ export class JogadorRepositorio extends Repositorio {
   protected async preparar(_usuarioId: number, dados: Dados): Promise<Dados> {
     const chat = dados.telegram_chat_id;
     if (chat && !/^-?\d{1,19}$/.test(String(chat))) throw new AppError("O Chat ID do Telegram tem só números.");
+    const topico = dados.ntfy_topico;
+    if (topico && !NtfyCliente.topicoValido(String(topico))) throw new AppError("Use o botão Gerar tópico ntfy.");
     return dados;
   }
 }
@@ -177,7 +181,8 @@ export class LembreteRepositorio extends Repositorio {
     return (
       `${super.colunasSelect()}, CASE WHEN t.status IN ('enviado','cancelado') THEN t.detalhe ` +
       "WHEN (SELECT aceita_mensagens FROM jogadores WHERE id = t.jogador_id) = FALSE THEN 'Jogador não autorizou mensagens' " +
-      "WHEN (SELECT telegram_chat_id FROM jogadores WHERE id = t.jogador_id) IS NULL THEN 'Jogador sem Chat ID' " +
+      "WHEN (SELECT COALESCE(ntfy_topico, telegram_chat_id) FROM jogadores WHERE id = t.jogador_id) IS NULL " +
+      "THEN 'Jogador sem tópico ntfy ou Chat ID' " +
       "WHEN (SELECT status FROM sessoes WHERE id = t.sessao_id) <> 'agendada' THEN 'Sessão não está agendada' " +
       "WHEN (SELECT data_hora FROM sessoes WHERE id = t.sessao_id) < NOW() THEN 'A data da sessão já passou' " +
       "WHEN NOT EXISTS (SELECT 1 FROM sessoes s JOIN campanha_jogadores cj ON cj.campanha_id = s.campanha_id " +

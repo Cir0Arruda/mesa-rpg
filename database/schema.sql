@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS jogadores (
   nome VARCHAR(80) NOT NULL,
   telefone VARCHAR(20),
   telegram_chat_id VARCHAR(20),
+  ntfy_topico VARCHAR(40),
   aceita_mensagens BOOLEAN NOT NULL DEFAULT FALSE,
   cep CHAR(8),
   endereco VARCHAR(200),

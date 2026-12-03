@@ -18,7 +18,15 @@ export class TelaJogadores extends TelaCrud {
   static admin = false;
 
   protected extrasDoFormulario(entradas: Entradas): HTMLElement[] {
-    return [botaoCep(entradas, "endereco")];
+    const topico = entradas.get("ntfy_topico")!;
+    return [
+      botaoCep(entradas, "endereco"),
+      Dom.botao("Gerar tópico ntfy", () => {
+        if (!topico.value) topico.value = `rpg-${crypto.randomUUID()}`;
+        topico.focus();
+        Dom.aviso("Compartilhe o tópico apenas com o jogador e peça que ele o assine no ntfy.");
+      }, "neutro"),
+    ];
   }
 
   protected botoesExtras(): HTMLElement[] {

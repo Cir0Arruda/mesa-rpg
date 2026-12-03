@@ -8,7 +8,7 @@ Projeto da recuperação final de DAD (Ideia 12), desenvolvido com auxílio de I
 Precisa de Node 22.18 ou mais novo (os scripts de build são `.mts` executados direto pelo Node).
 
 ```powershell
-npm install
+npm ci
 ```
 
 ```powershell
@@ -25,7 +25,7 @@ Edite o `.env` e escolha um dos bancos:
 docker compose up -d
 ```
 
-**No MySQL do laboratório:** use os dados de conexão fornecidos pelo professor. Depois crie as tabelas:
+**No MySQL do laboratório:** preencha o host, a porta, o usuário, o nome do banco e a senha com os dados fornecidos pelo professor. Depois crie as tabelas:
 
 ```powershell
 npm run db:setup
@@ -43,7 +43,20 @@ npm start
 
 Na primeira abertura o app pede a criação do administrador. Não existe senha padrão. O login aceita só letras sem acento, números, ponto, hífen e sublinhado.
 
-## Telegram
+## Lembretes de sessão
+
+### ntfy (sem conta de bot)
+
+1. Em **Jogadores**, abra o cadastro e clique em **Gerar tópico ntfy**.
+2. Compartilhe o tópico apenas com aquele jogador. Ele pode assiná-lo no aplicativo ntfy ou em [ntfy.sh/app](https://ntfy.sh/app).
+3. Marque **Aceita receber lembretes** e salve. Agende uma sessão da campanha com a participação ativa do jogador.
+4. Em **Lembretes**, clique em **Enviar** para testar, ou mantenha o app aberto para o envio automático.
+
+O ntfy recebe somente o tópico aleatório e a data/hora da sessão. O servidor público pode manter o aviso temporariamente para entrega ao assinante. Se houver tópico e Chat ID cadastrados para o mesmo jogador, é enviado um único aviso pelo ntfy.
+
+Se o banco foi criado com uma versão anterior, rode `npm run db:setup` com uma conta que possa alterar a tabela `jogadores`. O comando acrescenta o campo de tópico e preserva os registros. Em Docker use uma conta administrativa temporariamente no `.env` para essa atualização e restaure a conta do aplicativo em seguida.
+
+### Telegram (opcional)
 
 1. No Telegram, converse com `@BotFather`, use `/newbot` e copie o token.
 2. Coloque o token em `TELEGRAM_BOT_TOKEN` no `.env`.
@@ -51,13 +64,21 @@ Na primeira abertura o app pede a criação do administrador. Não existe senha 
 4. Em **Jogadores**, o botão **Chat IDs do bot** mostra o número de cada um (somente admin).
 5. Preencha o Chat ID e marque "Aceita receber lembretes".
 
-O lembrete é criado ao salvar uma sessão agendada e enviado um dia antes, com o app aberto ou na bandeja (não precisa estar logado). Só sai se o jogador autorizou, tem Chat ID e continua ativo na campanha; a coluna **Detalhe** mostra o motivo ligado ao jogador ou à sessão (a falta do token do bot aparece ao clicar em **Enviar**). Falha de envio é repetida após 10 minutos, no máximo 3 tentativas por abertura do app.
+O lembrete é criado ao salvar uma sessão agendada e enviado um dia antes, com o app aberto ou na bandeja. O envio exige consentimento, um destino configurado e participação ativa na campanha. A coluna **Detalhe** explica por que o aviso está bloqueado ou falhou. O agendador aguarda pelo menos 10 minutos após uma falha e tenta até 3 vezes por abertura do app.
 
 ## Testes
 
 ```powershell
 npm test
 ```
+
+Para consultar as APIs reais, execute com internet:
+
+```powershell
+$env:TESTE_APIS_REAIS="1"; npm test
+```
+
+O teste real do Telegram roda `getMe` se houver um token válido. Para também enviar uma mensagem de teste, configure `TELEGRAM_TEST_CHAT_ID` com o seu Chat ID e mande `/start` para o bot. O teste do ntfy usa um tópico descartável.
 
 Os testes de integração precisam de um MySQL local no `.env` e **apagam todos os dados** dele:
 
@@ -71,7 +92,7 @@ $env:TESTE_BANCO="1"; npm test
 |---|---|
 | 6+ tabelas relacionadas | [`database/schema.sql`](database/schema.sql): 10 tabelas (script completo em [`database/mesa_rpg.sql`](database/mesa_rpg.sql)) |
 | CRUD de todas as entidades | [`Repositorio.ts`](src/main/repositories/Repositorio.ts), [`entidades.ts`](src/main/repositories/entidades.ts), [`TelaCrud.ts`](src/renderer/telas/TelaCrud.ts) |
-| 4+ usos de API | 5, em [`clientes.ts`](src/main/api/clientes.ts) ([detalhes](docs/APIS.md)) |
+| 4+ usos de API | Open5e, MyMemory, ViaCEP e DiceBear, além de lembretes com ntfy ou Telegram ([detalhes](docs/APIS.md)) |
 | Segurança justificada | [docs/SEGURANCA.md](docs/SEGURANCA.md) |
 | POO | classes em `src/main` e `src/renderer` |
 | Electron com TypeScript | `src/` sem nenhum `.js` |

@@ -29,6 +29,7 @@ O sistema guarda dados pessoais de jogadores (nome, telefone, endereço, Telegra
 - Sem `DB_SSL`, a conexão com um servidor na rede não é criptografada. `DB_SSL=true` confere o certificado e o nome do servidor; com endereço IP exige `DB_SSL_CA`. `DB_SSL=sem-verificar` criptografa sem conferir: quem interceptar a rede pode obter a senha do banco.
 - A separação entre mestres é feita pelo app. Quem tiver as credenciais do `.env` lê tudo com um cliente MySQL.
 - O bot do Telegram é um só: um mestre que saiba o Chat ID de alguém consegue enviar mensagem, e o consentimento é uma caixa marcada pelo mestre.
+- No ntfy público, quem souber o nome do tópico pode ler ou publicar nele. O app gera um tópico aleatório por jogador e envia só a data/hora da sessão. Compartilhe o tópico apenas com o assinante, pois o serviço pode guardar o aviso temporariamente.
 - O CEP é enviado ao ViaCEP; sem semente de retrato, o nome do personagem vai para o DiceBear.
 - Um mestre comum não troca a própria senha; pede ao admin.
 - Se a criação do aviso falhar depois de salvar a sessão, o erro só aparece no console; confira a tela Lembretes.

@@ -30,7 +30,8 @@ Leia com o código aberto. Cada resposta aponta o arquivo: abra e ache a linha.
 ## APIs
 
 - **Quais e para quê?** Veja `docs/APIS.md`.
-- **O que é GET e POST?** GET consulta; POST envia dados (o envio do Telegram).
+- **O que é GET e POST?** GET consulta dados. POST envia os lembretes pelo ntfy ou pelo Telegram.
+- **Como o ntfy recebe o aviso?** O jogador assina o tópico gerado no cadastro. O Main publica nele a data/hora da sessão após conferir consentimento e participação.
 - **Por que as chamadas ficam no Main?** A CSP impede a tela de acessar a internet, e o token fica fora dela.
 - **E se o envio falhar?** O lembrete fica `falhou` e é tentado de novo após 10 minutos, no máximo 3 vezes por abertura do app.
 - **E quem saiu da campanha?** Não recebe: o envio exige participação ativa.

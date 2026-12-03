@@ -1,4 +1,4 @@
-// As 5 integrações HTTP do sistema.
+// Integrações HTTP do sistema.
 import type { ContatoTelegram, Endereco, Magia, Monstro } from "../../shared/tipos";
 import { AppError } from "../security/AppError";
 import { HttpCliente, Transporte } from "./HttpCliente";
@@ -127,9 +127,20 @@ export class TelegramCliente extends HttpCliente {
     if (resposta.ok !== true) throw new AppError(falha);
   }
 
+  /** Confere se o token pertence a um bot ativo sem enviar mensagem. */
+  async verificarBot(): Promise<void> {
+    const resposta = this.objeto(await this.pedir(this.metodo("getMe")));
+    if (resposta.ok !== true || this.objeto(resposta.result).is_bot !== true) {
+      throw new AppError("O Telegram não confirmou o bot.");
+    }
+  }
+
   /** Quem mandou mensagem ao bot recentemente (para descobrir o Chat ID). */
   async contatos(): Promise<ContatoTelegram[]> {
     const resposta = this.objeto(await this.pedir(this.metodo("getUpdates")));
+    if (resposta.ok !== true || !Array.isArray(resposta.result)) {
+      throw new AppError("O Telegram não retornou os contatos do bot.");
+    }
     const vistos = new Map<string, string>();
     for (const update of this.lista(resposta.result)) {
       const chat = this.objeto(this.objeto(update.message).chat);
@@ -142,6 +153,27 @@ export class TelegramCliente extends HttpCliente {
   private metodo(nome: string): string {
     if (!this.configurado) throw new AppError("Configure TELEGRAM_BOT_TOKEN no arquivo .env.");
     return `/bot${this.token}/${nome}`;
+  }
+}
+
+/** API de lembretes sem conta de bot. Cada jogador se inscreve no seu próprio tópico. */
+export class NtfyCliente extends HttpCliente {
+  protected readonly base = "https://ntfy.sh";
+  protected readonly servico = "o serviço de lembretes (ntfy)";
+
+  static topicoValido(topico: string): boolean {
+    return /^rpg-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(topico);
+  }
+
+  async enviar(topico: string, dataSessao: string): Promise<void> {
+    if (!NtfyCliente.topicoValido(topico)) throw new AppError("Gere um tópico ntfy no cadastro do jogador.");
+    // O servidor público recebe somente a data da sessão e o tópico aleatório.
+    const resposta = this.objeto(await this.pedir("/", {
+      corpo: { topic: topico, title: "Mesa de RPG", message: `Lembrete de sessão de RPG em ${dataSessao}.` },
+    }));
+    if (resposta.event !== "message" || resposta.topic !== topico || typeof resposta.id !== "string" || !resposta.id) {
+      throw new AppError("O ntfy não confirmou o envio.");
+    }
   }
 }
 
