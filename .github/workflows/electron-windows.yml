@@ -21,6 +21,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
+      - run: npm exec -- install-electron
       - name: Testar interface e MySQL descartável
         shell: pwsh
         run: |
