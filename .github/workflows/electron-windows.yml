@@ -1,0 +1,88 @@
+name: Teste do Electron no Windows
+
+on:
+  push:
+    branches: [test/electron-mysql]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  electron:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Testar interface e MySQL descartável
+        shell: pwsh
+        run: |
+          $mysql = Get-ChildItem "$env:ProgramFiles/MySQL" -Directory -Filter 'MySQL Server *' |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $mysql) { throw 'MySQL não encontrado no runner.' }
+          $server = Join-Path $mysql.FullName 'bin/mysqld.exe'
+          $client = Join-Path $mysql.FullName 'bin/mysql.exe'
+          $admin = Join-Path $mysql.FullName 'bin/mysqladmin.exe'
+          $data = Join-Path $env:RUNNER_TEMP 'mesa-mysql'
+          $dbLog = Join-Path $env:RUNNER_TEMP 'mesa-mysql.log'
+
+          New-Item -ItemType Directory -Path $data | Out-Null
+          & $server --no-defaults --initialize-insecure "--basedir=$($mysql.FullName)" "--datadir=$data" "--log-error=$dbLog"
+          if ($LASTEXITCODE -ne 0) { Get-Content $dbLog; throw 'Inicialização do MySQL falhou.' }
+
+          $serverArgs = @('--no-defaults', "--basedir=`"$($mysql.FullName)`"", "--datadir=`"$data`"",
+            '--bind-address=127.0.0.1', '--port=33367', '--mysqlx=OFF', "--log-error=`"$dbLog`"")
+          $db = Start-Process -FilePath $server -ArgumentList $serverArgs -WindowStyle Hidden -PassThru
+          $mysqlArgs = @('--no-defaults', '--protocol=TCP', '-h', '127.0.0.1', '-P', '33367', '-u', 'root')
+          try {
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              & $client @mysqlArgs -e 'SELECT VERSION()' 2>$null
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            if ($LASTEXITCODE -ne 0) { Get-Content $dbLog; throw 'MySQL indisponível.' }
+            @'
+          CREATE DATABASE mesa_electron CHARACTER SET utf8mb4;
+          CREATE USER 'mesa_teste'@'localhost' IDENTIFIED BY 'somente-teste-efemero';
+          GRANT ALL ON mesa_electron.* TO 'mesa_teste'@'localhost';
+          '@ | & $client @mysqlArgs
+            if ($LASTEXITCODE -ne 0) { throw 'Configuração do banco de teste falhou.' }
+
+            @'
+          DB_HOST=127.0.0.1
+          DB_PORT=33367
+          DB_NAME=mesa_electron
+          DB_USER=mesa_teste
+          DB_PASSWORD=somente-teste-efemero
+          DB_SSL=false
+          '@ | Set-Content -LiteralPath .env -Encoding utf8NoBOM
+
+            npm run db:setup
+            if ($LASTEXITCODE -ne 0) { throw 'Preparação do schema falhou.' }
+
+            $binary = (Resolve-Path 'node_modules/electron/dist/electron.exe').Path
+            $profile = Join-Path $env:RUNNER_TEMP 'mesa-electron'
+            $appLog = Join-Path $env:RUNNER_TEMP 'mesa-electron.log'
+            $env:ELECTRON_NO_ATTACH_CONSOLE = '1'
+            $env:ELECTRON_ENABLE_STACK_DUMPING = '1'
+            $app = Start-Process -FilePath $binary -ArgumentList @('.', '--disable-gpu',
+              '--remote-debugging-port=9336', '--remote-debugging-address=127.0.0.1',
+              "--user-data-dir=`"$profile`"", '--enable-logging=stderr') -WindowStyle Hidden -PassThru -RedirectStandardError $appLog
+            node scripts/testar-electron.mts
+            if ($LASTEXITCODE -ne 0) {
+              $app.Refresh()
+              if ($app.HasExited) { Write-Output "Electron encerrou com código $($app.ExitCode)" }
+              Get-Content -LiteralPath $appLog -Tail 40 -ErrorAction SilentlyContinue
+              throw 'Teste da interface falhou.'
+            }
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id }
+            if (-not $db.HasExited) { & $admin @mysqlArgs shutdown 2>$null }
+          }
