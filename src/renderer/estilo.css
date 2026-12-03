@@ -1,0 +1,119 @@
+/* Tema pixel-art "taverna": cantos retos, bordas grossas, sombras sem desfoque. */
+@font-face { font-family: "Titulo"; src: url("fonts/press-start-2p-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Titulo"; src: url("fonts/press-start-2p-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-024F; }
+@font-face { font-family: "Texto"; src: url("fonts/vt323-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Texto"; src: url("fonts/vt323-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-024F; }
+
+:root {
+  --fundo: #1a1420;
+  --painel: #2e2238;
+  --painel2: #3d2c46;
+  --borda: #0b080e;
+  --luz: #6b5178;
+  --texto: #f4e9d0;
+  --fraco: #b8a9c4;
+  --ouro: #f2c43c;
+  --sangue: #c2413b;
+  --folha: #5a9e4b;
+  --agua: #3f7fbf;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+body {
+  height: 100vh; overflow: hidden;
+  background: var(--fundo); color: var(--texto);
+  font: 21px/1.25 "Texto", monospace;
+}
+#raiz { height: 100vh; }
+h1, h2, h3, button, th, .marca { font-family: "Titulo", monospace; font-weight: normal; }
+h1 { font-size: 16px; color: var(--ouro); line-height: 1.6; }
+h2 { font-size: 12px; color: var(--ouro); line-height: 1.8; margin-bottom: 8px; }
+h3 { font-size: 10px; line-height: 1.8; }
+img { image-rendering: pixelated; }
+
+.caixa {
+  background: var(--painel);
+  border: 4px solid var(--borda);
+  box-shadow: inset 4px 4px 0 var(--luz), inset -4px -4px 0 #1f1628, 6px 6px 0 rgba(0, 0, 0, .45);
+  padding: 16px;
+}
+
+button {
+  font-size: 9px; line-height: 1.6; cursor: pointer; color: var(--borda); background: var(--ouro);
+  border: 3px solid var(--borda); padding: 8px 10px;
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .3), inset 3px 3px 0 rgba(255, 255, 255, .35);
+}
+td button { white-space: nowrap; }
+button:hover { filter: brightness(1.12); }
+button:active { box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .35); transform: translateY(2px); }
+button:disabled { opacity: .5; cursor: wait; }
+button.perigo { background: var(--sangue); color: var(--texto); }
+button.verde { background: var(--folha); color: var(--borda); }
+button.neutro { background: var(--luz); color: var(--texto); }
+
+input, select, textarea {
+  width: 100%; font: 20px "Texto", monospace; color: var(--texto); background: #140f19;
+  border: 3px solid var(--borda); box-shadow: inset 3px 3px 0 #000; padding: 5px 8px;
+}
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ouro); }
+textarea { min-height: 80px; resize: vertical; }
+:focus-visible { outline: 3px dashed var(--ouro); outline-offset: 2px; }
+label { display: flex; flex-direction: column; gap: 3px; color: var(--fraco); }
+label.linha { flex-direction: row; align-items: center; gap: 8px; }
+
+/* Layout de desktop (Aula 10): só a área central rola. */
+.app { display: flex; height: 100vh; }
+.menu {
+  width: 232px; flex: none; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  background: var(--painel); border-right: 4px solid var(--borda); padding: 12px;
+}
+.menu button { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--painel2); color: var(--texto); }
+.menu button.ativo { background: var(--ouro); color: var(--borda); }
+.marca { font-size: 11px; color: var(--ouro); line-height: 1.8; text-align: center; margin-bottom: 8px; }
+.principal { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.topo {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--painel); border-bottom: 4px solid var(--borda); padding: 10px 18px;
+}
+.conteudo { flex: 1; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+
+.barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.barra input, .barra select { width: auto; flex: 1; min-width: 160px; }
+.tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { font-size: 8px; line-height: 1.6; color: var(--ouro); text-align: left; padding: 8px; border-bottom: 4px solid var(--borda); }
+td { padding: 6px 8px; border-bottom: 2px solid var(--borda); vertical-align: middle; max-width: 280px; overflow-wrap: break-word; }
+tbody tr:hover { background: var(--painel2); }
+td .barra { flex-wrap: wrap; gap: 6px; min-width: 190px; }
+
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.numero { font: 30px "Titulo", monospace; color: var(--ouro); }
+.formulario { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.formulario .largo { grid-column: 1 / -1; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fraco { color: var(--fraco); }
+
+.fundo-modal {
+  position: fixed; inset: 0; background: rgba(8, 5, 12, .8); z-index: 10;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal { width: min(760px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+.login { height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login form { width: 380px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.login label { text-align: left; }
+
+/* Barra de vida em blocos */
+.pv { display: flex; gap: 2px; border: 3px solid var(--borda); padding: 2px; background: #140f19; width: max-content; }
+.pv i { width: 9px; height: 14px; background: #3a2a30; }
+.pv i.cheio { background: var(--sangue); box-shadow: inset 0 4px 0 #e8716a; }
+
+.retrato { width: 128px; height: 128px; border: 4px solid var(--borda); background: var(--agua); align-self: center; }
+.cartao { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.dado { font: 42px "Titulo", monospace; color: var(--ouro); text-align: center; padding: 10px; }
+.icone { width: 18px; height: 18px; flex: none; fill: currentColor; shape-rendering: crispEdges; }
+.icone.grande { width: 72px; height: 72px; color: var(--ouro); align-self: center; }
+
+#avisos { position: fixed; right: 16px; bottom: 16px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.aviso { background: var(--folha); color: var(--borda); border: 4px solid var(--borda); padding: 8px 12px; }
+.aviso.erro { background: var(--sangue); color: var(--texto); }

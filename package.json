@@ -1,0 +1,25 @@
+{
+  "name": "mesa-rpg",
+  "version": "1.0.0",
+  "description": "Controle de campanhas de D&D (Electron + TypeScript + MySQL)",
+  "main": "dist/src/main/main.js",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/limpar.mts && tsc -p tsconfig.json && tsc -p tsconfig.renderer.json && node scripts/copiar-assets.mts",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test \"dist/tests/*.test.js\"",
+    "db:setup": "npm run build && node dist/src/main/database/setup.js"
+  },
+  "dependencies": {
+    "@fontsource/press-start-2p": "^5.2.7",
+    "@fontsource/vt323": "^5.2.7",
+    "axios": "^1.22.0",
+    "bcryptjs": "^3.0.3",
+    "mysql2": "^3.26.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^45.6.0",
+    "typescript": "~5.9.3"
+  }
+}
